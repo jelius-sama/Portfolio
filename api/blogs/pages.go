@@ -18,10 +18,12 @@ import (
 
 func GetBlogsPage(c fiber.Ctx) error {
     var pageStr = c.Query("page", "1")
+    var sortStr = c.Query("sort")
     var sort types.BlogsSortOrder = types.BSONew
 
-    if s := c.Query("sort"); len(s) != 0 {
-        switch s {
+    if s, err := strconv.Atoi(sortStr); err != nil {
+        // sort should be uint8 going forward, this is kept for backwards compatibility
+        switch sortStr {
         case types.BSONew.String():
             sort = types.BSONew
         case types.BSOPopular.String():
@@ -29,6 +31,14 @@ func GetBlogsPage(c fiber.Ctx) error {
         case types.BSOOld.String():
             sort = types.BSOOld
         default:
+            return c.Status(fiber.StatusBadRequest).JSON(types.ErrorResp{
+                Code:    fiber.StatusBadRequest,
+                Message: "Invalid sorting order requested!",
+            })
+        }
+    } else {
+        sort = types.BlogsSortOrder(s)
+        if len(sort.String()) == 0 {
             return c.Status(fiber.StatusBadRequest).JSON(types.ErrorResp{
                 Code:    fiber.StatusBadRequest,
                 Message: "Invalid sorting order requested!",
