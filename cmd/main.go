@@ -107,6 +107,8 @@ func main() {
     var app *fiber.App = fiber.New(cnf)
     Router(app)
 
-    logger.Fatal(app.Listen(fmt.Sprintf("[::]:%s", types.EVPort.Get().Value)))
+    logger.Fatal(app.Listen(fmt.Sprintf("[::]:%s", types.EVPort.Get().Value), fiber.ListenConfig{
+        ListenerNetwork: fiber.NetworkTCP6,
+    }))
 }
 
