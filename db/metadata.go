@@ -33,10 +33,7 @@ func createMetadataTable() error {
         CREATE INDEX IF NOT EXISTS idx_m_meta_metadata_path ON m_meta(metadata_path);
     `
 
-    if _, err := DB.Exec(schema); err != nil {
-        return err
-    }
-
-    return nil
+    var _, err = DB.Exec(schema)
+    return err
 }
 

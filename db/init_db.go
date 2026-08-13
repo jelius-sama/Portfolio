@@ -24,6 +24,7 @@ func createTables() []error {
     errors = append(errors, createLinksTable())
     errors = append(errors, createHomeTables())
     errors = append(errors, createMetadataTable())
+    errors = append(errors, createAdministrationTable())
     return errors
 }
 
@@ -33,7 +34,7 @@ func createTables() []error {
 // conns for all drivers), so they're issued once here right after open
 // and modernc.org/sqlite persists WAL mode at the file level anyway.
 func applyPragmas(db *sql.DB) error {
-    pragmas := []string{
+    var pragmas = []string{
         "PRAGMA journal_mode = WAL;",   // readers don't block writers, writers don't block readers
         "PRAGMA busy_timeout = 5000;",  // retry up to 5s on lock contention instead of erroring immediately
         "PRAGMA synchronous = NORMAL;", // safe with WAL, much cheaper than FULL

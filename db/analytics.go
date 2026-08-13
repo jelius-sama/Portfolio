@@ -17,10 +17,7 @@ func createAnalyticsTables() error {
     CREATE INDEX IF NOT EXISTS idx_timestamp ON analytics_events(timestamp);
     `
 
-    if _, err := DB.Exec(schema); err != nil {
-        return err
-    }
-
-    return nil
+    var _, err = DB.Exec(schema)
+    return err
 }
 
