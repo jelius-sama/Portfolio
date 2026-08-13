@@ -30,6 +30,8 @@ func Renderer(c fiber.Ctx, metadata *types.Metadata, bodyContent templ.Component
         page.Metadata = metadata
     }
 
+    logger.Debug("Rendering page\n\tIsPartial:", page.IsPartial, "\n\tTargetPart:", "'"+page.TargetPart.String()+"'")
+
     var buf strings.Builder
 
     if page.IsPartial {

@@ -31,10 +31,7 @@ func createLinksTable() error {
         CREATE INDEX IF NOT EXISTS idx_links_page_id ON link_entries(links_page_id);
     `
 
-    if _, err := DB.Exec(schema); err != nil {
-        return err
-    }
-
-    return nil
+    var _, err = DB.Exec(schema)
+    return err
 }
 

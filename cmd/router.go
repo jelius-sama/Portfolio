@@ -11,9 +11,10 @@ import (
     "git.jelius.dev/jelius-sama/Portfolio/api"
     "git.jelius.dev/jelius-sama/Portfolio/api/analytics"
     "git.jelius.dev/jelius-sama/Portfolio/api/blogs"
-    "git.jelius.dev/jelius-sama/Portfolio/cache"
+    "git.jelius.dev/jelius-sama/Portfolio/mem"
     "git.jelius.dev/jelius-sama/Portfolio/middleware"
     "git.jelius.dev/jelius-sama/Portfolio/renderer"
+    "git.jelius.dev/jelius-sama/Portfolio/template/pages"
     "git.jelius.dev/jelius-sama/Portfolio/types"
     "github.com/gofiber/fiber/v3"
     "github.com/gofiber/fiber/v3/middleware/static"
@@ -44,7 +45,7 @@ func init() {
         MaxAge:         31536000 * time.Second, // 1 year
         MustRevalidate: true,
     })
-    routerCtx.MiddlewareHandlers[types.MHHTMXCache] = cache.New(
+    routerCtx.MiddlewareHandlers[types.MHHTMXCache] = mem.NewHTMXCacheStore(
         5*time.Minute,
         "HX-Request", "HX-Target", "HX-Current-URL", "HX-Boosted",
     ).Middleware()
@@ -78,11 +79,12 @@ func Router(app *fiber.App) {
     apiHandle.Post("/analytics/track", analytics.TrackAnalytics)
 
     apiHandle.Get("/blogs", blogs.GetBlogsPage)
-
     apiHandle.Get("/blog/all", func(c fiber.Ctx) error { return blogs.GetAllBlogs(c) })
     apiHandle.Get("/blog/md/:id", func(c fiber.Ctx) error { return blogs.GetBlogMarkdown(c) })
     apiHandle.Get("/blog/:id", func(c fiber.Ctx) error { return blogs.GetBlog(c) })
     apiHandle.Post("/blog", blogs.CreateBlog)
+
+    apiHandle.Post("/authenticate", api.AuthenticateAdmin)
 
     if types.EVEnv.Get().Value == types.EMProd.String() {
         var assetDir = filepath.Join(types.EVDataDir.Get().Value, "assets")
@@ -104,6 +106,17 @@ func Router(app *fiber.App) {
     for k, v := range types.Pages {
         app.Get(k, v.Handler, v.Handlers...)
     }
+
+    var inDev = func(c fiber.Ctx) error {
+        return renderer.Renderer(c, new(types.Metadata{
+            Title:       "501",
+            Description: "Feature in development",
+        }), pages.Error(501, &fiber.Error{Code: 501, Message: "Active work on this feature is ongoing, in the mean time you can visit other parts of this application."}))
+    }
+
+    // These routes would be hidden from web UI header
+    app.Get("/login", routerCtx.MiddlewareHandlers[types.MHHTMXCache], middleware.IsAdmin, inDev)
+    app.Get("/dashboard", routerCtx.MiddlewareHandlers[types.MHHTMXCache], middleware.IsAdmin, inDev)
 
     if types.EVEnv.Get().Value == types.EMDev.String() {
         if _, err := os.Stat("assets"); os.IsNotExist(err) {

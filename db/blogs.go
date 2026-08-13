@@ -26,10 +26,7 @@ func createBlogsTable() error {
     CREATE INDEX IF NOT EXISTS idx_title ON blogs(title);
     `
 
-    if _, err := DB.Exec(schema); err != nil {
-        return err
-    }
-
-    return nil
+    var _, err = DB.Exec(schema)
+    return err
 }
 
