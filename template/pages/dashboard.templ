@@ -1,0 +1,10 @@
+package pages
+
+import "github.com/gofiber/fiber/v3"
+
+templ Dashboard() {
+	@Error(fiber.StatusNotImplemented, &fiber.Error{
+		Code:    fiber.StatusNotImplemented,
+		Message: "Active work on this feature is ongoing, in the mean time you can visit other parts of this application.",
+	})
+}
