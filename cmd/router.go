@@ -11,6 +11,7 @@ import (
     "git.jelius.dev/jelius-sama/Portfolio/api"
     "git.jelius.dev/jelius-sama/Portfolio/api/analytics"
     "git.jelius.dev/jelius-sama/Portfolio/api/blogs"
+    subsys_api "git.jelius.dev/jelius-sama/Portfolio/api/subsys"
     "git.jelius.dev/jelius-sama/Portfolio/mem"
     "git.jelius.dev/jelius-sama/Portfolio/middleware"
     "git.jelius.dev/jelius-sama/Portfolio/renderer"
@@ -68,10 +69,13 @@ func Router(app *fiber.App) {
     app.Use(middleware.RecoveryMiddleware())
     app.Use(middleware.RequestLogger())
 
+    var apiOverride32MegabytesBody = fiber.New(fiber.Config{BodyLimit: subsys_api.MaxFormMemory})
     var apiHandle = app.Group("/api", routerCtx.MiddlewareHandlers[types.MHNoCache])
 
     apiHandle.Get("/healthz", api.Healthz)
     apiHandle.Get("/version", api.Version)
+
+    apiOverride32MegabytesBody.Post("/work_req", subsys_api.WorkRequest)
 
     // Analytics endpoints
     apiHandle.Get("/analytics/get/all", analytics.GetAllAnalyticsEvents)
@@ -81,14 +85,15 @@ func Router(app *fiber.App) {
     apiHandle.Get("/analytics/get/top-pages", analytics.GetTopPages)
     apiHandle.Post("/analytics/track", analytics.TrackAnalytics)
 
+    // Blog endpoints
     apiHandle.Get("/blogs", blogs.GetBlogsPage)
     apiHandle.Get("/blog/all", func(c fiber.Ctx) error { return blogs.GetAllBlogs(c) })
     apiHandle.Get("/blog/md/:id", func(c fiber.Ctx) error { return blogs.GetBlogMarkdown(c) })
     apiHandle.Get("/blog/:id", func(c fiber.Ctx) error { return blogs.GetBlog(c) })
     apiHandle.Post("/blog", blogs.CreateBlog)
 
+    // Administration endpoints
     apiHandle.Post("/authenticate", api.AuthenticateAdmin)
-
     apiHandle.Get("/challenge", api.GetPowCtx().IssueHandler())
     apiHandle.Get("/public-key", api.GetPublicKey)
 
@@ -128,5 +133,7 @@ func Router(app *fiber.App) {
             },
         }))
     }
+
+    app.Use("/api", routerCtx.MiddlewareHandlers[types.MHNoCache], apiOverride32MegabytesBody)
 }
 

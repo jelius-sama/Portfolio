@@ -8,3 +8,8 @@ type ErrorResp struct {
     Message string `json:"message"`
 }
 
+type ErrorRespLegacy struct {
+    Code    uint16 `json:"-"`
+    Message string `json:"error"`
+}
+

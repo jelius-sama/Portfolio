@@ -23,9 +23,9 @@ import (
     "github.com/jelius-sama/logger"
 )
 
-func getAdminCredential() (*types.AdminCredential, error) {
+func GetAdminCredential() (*types.AdminCredential, error) {
     query := `
-    SELECT id, private_key_path, hashed_password, email, server_email, created_at
+    SELECT id, private_key_path, public_key_path, hashed_password, email, work_email, server_email, created_at
     FROM administration
     ORDER BY created_at DESC
     LIMIT 1;
@@ -36,8 +36,10 @@ func getAdminCredential() (*types.AdminCredential, error) {
     if err := db.DB.QueryRow(query).Scan(
         &admin.ID,
         &admin.PrivateKeyPath,
+        &admin.PublicKeyPath,
         &admin.HashedPassword,
         &admin.Email,
+        &admin.WorkEmail,
         &admin.ServerEmail,
         &admin.CreatedAt,
     ); err != nil {
@@ -104,7 +106,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
-    var adminCred, adminCredErr = getAdminCredential()
+    var adminCred, adminCredErr = GetAdminCredential()
     if adminCredErr != nil {
         logger.Error(adminCredErr)
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
