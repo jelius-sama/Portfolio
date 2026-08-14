@@ -1,0 +1,148 @@
+package subsys_templates
+
+import "git.jelius.dev/jelius-sama/Portfolio/types/subsys"
+
+templ WorkRequestEmail(emailData subsys_types.EmailData) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<meta name="color-scheme" content="dark light"/>
+			<title>Work Request — { emailData.Title }</title>
+			<style>
+  :root{color-scheme:dark light}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#000b11;color:#e2e8f0;font-family:'Inter',system-ui,Arial,sans-serif;font-size:15px;line-height:1.6;padding:32px 16px}
+  .wrapper{max-width:620px;margin:0 auto}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#38bdf8;margin-bottom:8px}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-bottom:4px;color:#e2e8f0}
+  .subtitle{font-size:13px;color:#7a9ab0;margin-bottom:24px}
+  .card{background:#001520;border:1px solid #0f3050;border-radius:10px;overflow:hidden;margin-bottom:16px}
+  .card-header{padding:14px 20px;border-bottom:1px solid #0f3050}
+  .card-header-title{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7a9ab0}
+  .card-body{padding:20px}
+  .row{display:flex;gap:16px;margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  .col{flex:1;min-width:0}
+  .label{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#3d5f75;margin-bottom:3px}
+  .value{font-size:14px;color:#e2e8f0;word-break:break-word}
+  .value.mono{font-family:'JetBrains Mono',monospace;font-size:13px}
+  .tag{display:inline-block;background:#0c2030;color:#38bdf8;font-size:12px;font-weight:500;padding:2px 10px;border-radius:100px;border:1px solid #0f3050}
+  .divider{border:none;border-top:1px solid #0f3050;margin:14px 0}
+  .prose{font-size:14px;color:#e2e8f0;white-space:pre-wrap;word-break:break-word}
+  .att-row{display:flex;align-items:center;gap:12px;background:#0c2030;border:1px solid #0f3050;border-radius:6px;padding:10px 14px;margin-bottom:8px}
+  .att-row:last-child{margin-bottom:0}
+  .att-icon{font-size:18px;flex-shrink:0}
+  .att-name{font-size:13px;font-weight:500;color:#e2e8f0;word-break:break-all}
+  .att-meta{font-size:11px;color:#7a9ab0;margin-top:1px}
+  .budget-highlight{background:#0c2030;border:1px solid #0f3050;border-radius:8px;padding:14px 18px;display:flex;gap:32px}
+  .budget-block .bval{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:600;color:#38bdf8}
+  .budget-block .blabel{font-size:11px;color:#7a9ab0;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+  .total-note{font-size:12px;color:#3d5f75;margin-top:10px}
+  .footer{font-size:11px;color:#3d5f75;text-align:center;margin-top:24px}
+  @media(max-width:480px){.row{flex-direction:column;gap:10px}.budget-highlight{flex-direction:column;gap:14px}}
+</style>
+		</head>
+		<body>
+			<div class="wrapper">
+				<div class="eyebrow">jelius.dev</div>
+				<h1>New work request</h1>
+				<p class="subtitle">Received { emailData.ReceivedAt }</p>
+				<!-- Contact -->
+				<div class="card">
+					<div class="card-header"><span class="card-header-title">Contact</span></div>
+					<div class="card-body">
+						<div class="row">
+							<div class="col">
+								<span class="label">Name</span>
+								<span class="value">{ emailData.Name }</span>
+							</div>
+							<div class="col">
+								<span class="label">Email</span>
+								<span class="value mono">{ emailData.Email }</span>
+							</div>
+						</div>
+						if len(emailData.Phone) != 0 {
+							<hr class="divider"/>
+							<div class="row">
+								<div class="col">
+									<span class="label">Phone</span>
+									<span class="value mono">{ emailData.Phone }</span>
+								</div>
+							</div>
+						}
+					</div>
+				</div>
+				<!-- Project -->
+				<div class="card">
+					<div class="card-header"><span class="card-header-title">Project</span></div>
+					<div class="card-body">
+						<div class="row">
+							<div class="col">
+								<span class="label">Service</span>
+								<span class="tag">{ emailData.Service }</span>
+							</div>
+							<div class="col">
+								<span class="label">Title</span>
+								<span class="value">{ emailData.Title }</span>
+							</div>
+						</div>
+						<hr class="divider"/>
+						<span class="label">Description</span>
+						<p class="prose">{ emailData.Description }</p>
+						if len(emailData.TechPref) != 0 {
+							<hr class="divider"/>
+							<span class="label">Tech preferences</span>
+							<p class="value mono">{ emailData.TechPref }</p>
+						}
+					</div>
+				</div>
+				<!-- Budget & timeline -->
+				<div class="card">
+					<div class="card-header"><span class="card-header-title">Timeline &amp; budget</span></div>
+					<div class="card-body">
+						<div class="budget-highlight">
+							<div class="budget-block">
+								<div class="bval">{ emailData.TimelineDays }</div>
+								<div class="blabel">days requested</div>
+							</div>
+							<div class="budget-block">
+								<div class="bval">₹{ emailData.DailyRate }</div>
+								<div class="blabel">per day offered</div>
+							</div>
+						</div>
+						<p class="total-note">Note: the timeline is the client's estimate and may differ from actual delivery time.</p>
+					</div>
+				</div>
+				if len(emailData.Attachments) != 0 {
+					<!-- Attachments -->
+					<div class="card">
+						<div class="card-header"><span class="card-header-title">Attachments ({ len(emailData.Attachments) })</span></div>
+						<div class="card-body">
+							for i := range(emailData.Attachments) {
+								<div class="att-row">
+									<span class="att-icon">📎</span>
+									<div>
+										<div class="att-name">{ emailData.Attachments[i].Filename }</div>
+										<div class="att-meta">{ emailData.Attachments[i].MIMEType } &nbsp;·&nbsp; { emailData.Attachments[i].Size } bytes</div>
+									</div>
+								</div>
+							}
+						</div>
+					</div>
+				}
+				if len(emailData.Notes) != 0 {
+					<!-- Notes -->
+					<div class="card">
+						<div class="card-header"><span class="card-header-title">Additional notes</span></div>
+						<div class="card-body">
+							<p class="prose">{ emailData.Notes }</p>
+						</div>
+					</div>
+				}
+				<p class="footer">Sent via jelius.dev/api/work_req</p>
+			</div>
+		</body>
+	</html>
+}

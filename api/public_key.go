@@ -28,7 +28,7 @@ func GetPublicKey(c fiber.Ctx) error {
         })
     }
 
-    var adminCreds, credErr = getAdminCredential()
+    var adminCreds, credErr = GetAdminCredential()
     if credErr != nil {
         logger.Error(credErr)
         return c.Status(fiber.StatusUnauthorized).JSON(types.ErrorResp{
