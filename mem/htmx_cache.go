@@ -30,7 +30,7 @@ package mem
 // HTMX-specific cache key and singleflight coordination on top.
 
 import (
-    "crypto/sha256"
+    "crypto/sha512"
     "encoding/hex"
     "time"
 
@@ -85,11 +85,9 @@ func NewHTMXCacheStore(ttl time.Duration, headerKeys ...string) *HTMXCacheStore 
 }
 
 // key builds the cache key from method + full URL (path + query) + the
-// configured header set. Hashed only to keep map keys a fixed, small size —
-// there's no security requirement here, sha256 is just a convenient way to
-// fold an arbitrary number of header values into one string.
+// configured header set.
 func (s *HTMXCacheStore) key(c fiber.Ctx) htmxCacheKey {
-    h := sha256.New()
+    h := sha512.New()
     h.Write([]byte(c.Method()))
     h.Write([]byte{'|'})
     h.Write([]byte(c.OriginalURL()))

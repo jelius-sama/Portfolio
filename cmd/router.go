@@ -14,7 +14,6 @@ import (
     "git.jelius.dev/jelius-sama/Portfolio/mem"
     "git.jelius.dev/jelius-sama/Portfolio/middleware"
     "git.jelius.dev/jelius-sama/Portfolio/renderer"
-    "git.jelius.dev/jelius-sama/Portfolio/template/pages"
     "git.jelius.dev/jelius-sama/Portfolio/types"
     "github.com/gofiber/fiber/v3"
     "github.com/gofiber/fiber/v3/middleware/static"
@@ -59,6 +58,10 @@ func init() {
         "/blog/:id":     types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{routerCtx.UI.RenderBlog}},
         "/achievements": types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{routerCtx.UI.RenderAchievements}},
     }
+    types.HiddenPages = map[string]types.Page{
+        "/login":     types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{middleware.IsAdmin, routerCtx.UI.RenderLogin}},
+        "/dasbhoard": types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{middleware.IsAdmin, routerCtx.UI.RenderDashboard}},
+    }
 }
 
 func Router(app *fiber.App) {
@@ -86,6 +89,9 @@ func Router(app *fiber.App) {
 
     apiHandle.Post("/authenticate", api.AuthenticateAdmin)
 
+    apiHandle.Get("/challenge", api.GetPowCtx().IssueHandler())
+    apiHandle.Get("/public-key", api.GetPublicKey)
+
     if types.EVEnv.Get().Value == types.EMProd.String() {
         var assetDir = filepath.Join(types.EVDataDir.Get().Value, "assets")
 
@@ -106,17 +112,9 @@ func Router(app *fiber.App) {
     for k, v := range types.Pages {
         app.Get(k, v.Handler, v.Handlers...)
     }
-
-    var inDev = func(c fiber.Ctx) error {
-        return renderer.Renderer(c, new(types.Metadata{
-            Title:       "501",
-            Description: "Feature in development",
-        }), pages.Error(501, &fiber.Error{Code: 501, Message: "Active work on this feature is ongoing, in the mean time you can visit other parts of this application."}))
+    for k, v := range types.HiddenPages {
+        app.Get(k, v.Handler, v.Handlers...)
     }
-
-    // These routes would be hidden from web UI header
-    app.Get("/login", routerCtx.MiddlewareHandlers[types.MHHTMXCache], middleware.IsAdmin, inDev)
-    app.Get("/dashboard", routerCtx.MiddlewareHandlers[types.MHHTMXCache], middleware.IsAdmin, inDev)
 
     if types.EVEnv.Get().Value == types.EMDev.String() {
         if _, err := os.Stat("assets"); os.IsNotExist(err) {

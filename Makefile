@@ -4,7 +4,7 @@ BUILD_DIR := ./build
 HOST := https://jelius.dev
 ASSET_CDN_HOST := https://cdn.jelius.dev
 VERSION := 3.0.5
-PORT := 6969
+PORT := :6969
 
 DEV_BIN := $(BUILD_DIR)/portfolio-dev
 BIN := $(BUILD_DIR)/portfolio

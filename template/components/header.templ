@@ -22,6 +22,9 @@ func getPath(c string) string {
 		if exists {
 			return c
 		} else {
+			if _, e := types.HiddenPages[c]; e {
+				return c
+			}
 			// NOTE: This may be fine for now but if we have more dynamic routes this will be messy
 			if strings.HasPrefix(c, "/blog/") {
 				return ""
@@ -46,8 +49,9 @@ func cleanPath(path string, currentPath string) string {
 	return strings.ToUpper(string(cleaned[0])) + cleaned[1:]
 }
 
-script initPages(pages []string) {
+script initPages(pages []string, hiddenPages []string) {
     window.pages = pages;
+    window.hiddenPages = hiddenPages;
 }
 
 // mobileNavRow renders one numbered row in the mobile navigation panel:
@@ -77,7 +81,7 @@ templ Header(serverCtx fiber.Ctx) {
 					})
 					slices.Sort(pages)
 				}}
-				@initPages(pages)
+				@initPages(pages, slices.Collect(maps.Keys(types.HiddenPages)))
 				for _, k := range pages {
 					{{ var path string = cleanPath(k, serverCtx.Path()) }}
 					if len(path) != 0 {
@@ -146,9 +150,10 @@ templ Header(serverCtx fiber.Ctx) {
 						if (path === "/") {
 							return "";
 						} else {
-							if (window.pages.includes(path)) return path
-							if (path.startsWith("/blog/")) return ""
-							return "/error"
+							if (window.pages.includes(path)) return path;
+							if (window.hiddenPages.includes(path)) return path;
+							if (path.startsWith("/blog/")) return "";
+							return "/error";
 						};
 					};
 					const decodeHtmlEntities = (str) => {

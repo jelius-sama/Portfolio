@@ -26,4 +26,5 @@ type Page struct {
 // Would contain all the register page routes
 // This will be initialized by the `Router()` function in `main` package.
 var Pages map[string]Page
+var HiddenPages map[string]Page
 
