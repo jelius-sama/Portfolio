@@ -37,6 +37,6 @@ func GetPublicKey(c fiber.Ctx) error {
         })
     }
 
-    return c.SendFile(filepath.Join(types.EVDataDir.Get().Value, filepath.Dir(adminCreds.PrivateKeyPath), "public.pem"))
+    return c.SendFile(filepath.Join(types.EVDataDir.Get().Value, adminCreds.PublicKeyPath))
 }
 
