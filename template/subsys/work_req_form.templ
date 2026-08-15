@@ -1,5 +1,284 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Jelius Basumatary
+
 package subsys_templates
 
-// TODO: Migrate the legacy `./work_req_form.html` to templ for better scalability
-templ WorkRequestForm() {
+import (
+	_ "embed"
+	"git.jelius.dev/jelius-sama/Portfolio/types"
+	"strings"
+)
+
+//go:embed work_req_form.js
+var scriptContent string
+
+// fieldLabel renders a form field's <label>, with an optional dim
+// "(optional)" suffix — used instead of repeating the inline span
+// styling on every optional field.
+templ fieldLabel(forID, text string, optional bool) {
+	<label for={ forID } class="text-sm font-medium text-muted-foreground">
+		{ text }
+		if optional {
+			<span class="font-normal text-muted-foreground/60">(optional)</span>
+		}
+	</label>
+}
+
+// fieldError renders a field's hidden validation message. JS toggles the
+// "hidden" class directly (see showError/clearError in the script below)
+// rather than the original static file's custom "visible" class, to
+// match how every other component on this site shows/hides elements.
+templ fieldError(id, message string) {
+	<span id={ id } class="hidden text-xs text-[#f38ba8]">{ message }</span>
+}
+
+// sectionLabel renders a form section's small uppercase category header
+// — reuses the exact SkillColumn heading treatment (font-mono, uppercase,
+// tracking-wide, primary) from skills.templ for consistency, plus a
+// bottom border since this page's sections are longer than a skill list.
+templ sectionLabel(text string) {
+	<p class="mb-4 border-b border-border pb-2 font-mono text-xs uppercase tracking-wide text-primary">
+		{ text }
+	</p>
+}
+
+// WorkRequest renders the "hire me" work-request form page. Ported from
+// a static HTML file (previously served as-is) into templ + Tailwind so
+// it shares the site's actual design tokens instead of a hand-rolled
+// :root{--bg:...} block. Structure/behavior kept 1:1 with the original
+// — same fields, same live total calculation, same drag-and-drop file
+// upload, same client-side validation and submit flow — only the
+// styling and a couple of things noted below changed.
+//
+// Two non-cosmetic changes made while porting, flagged since they
+// weren't purely "restyle" work:
+//  1. The submit handler's catch block referenced `err.response.json()`
+//     — `err` from a failed `fetch()` is a plain Error with no
+//     `.response` property (that's an axios-ism), so that inner try
+//     always threw and fell through to the same fallback message
+//     regardless. Simplified to just show the fallback directly; no
+//     behavior change, just removed dead code that looked functional
+//     but wasn't.
+//  2. The custom `<select>` arrow (an inline SVG data-URI background-image)
+//     was replaced with the same absolutely-positioned chevron overlay
+//     pattern already used in BlogSortSelect, for consistency rather
+//     than introducing a second way of doing the same thing.
+templ WorkRequest() {
+	<main id="work-request" class="relative isolate overflow-hidden bg-background px-6 pt-6 pb-6">
+		<div
+			class="pointer-events-none absolute left-1/2 top-0 -z-10 h-[32rem] w-[64rem] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/10 blur-3xl"
+			aria-hidden="true"
+		></div>
+		<div class="mx-auto max-w-6xl">
+			<header class="mb-12">
+				<p class="font-mono text-xs uppercase tracking-widest text-primary">jelius.dev</p>
+				<h1 class="mt-3 font-mono text-3xl font-bold text-foreground sm:text-4xl">Work request</h1>
+				<p class="mt-2 text-sm text-muted-foreground">
+					Fill in the details below and I'll get back to you. Be as specific as you can — it speeds things up.
+				</p>
+				<div class="relative mt-6 h-px bg-border">
+					<span class="absolute left-0 top-0 h-0.5 w-20 -translate-y-px rounded-full bg-primary"></span>
+				</div>
+			</header>
+			<div id="status" class="hidden rounded-md border px-4 py-3 text-sm" role="alert" aria-live="polite"></div>
+			<form id="work-form" novalidate class="mt-6 flex flex-col gap-8">
+				<!-- Contact -->
+				<div>
+					@sectionLabel("Contact")
+					<div class="flex flex-col gap-4">
+						<div class="flex flex-col gap-1.5">
+							@fieldLabel("name", "Full name", false)
+							<input
+								type="text"
+								id="name"
+								name="name"
+								placeholder="Your name"
+								required
+								autocomplete="name"
+								class="w-full rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+							/>
+							@fieldError("name-error", "Name is required.")
+						</div>
+						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div class="flex flex-col gap-1.5">
+								@fieldLabel("email", "Email", false)
+								<input
+									type="email"
+									id="email"
+									name="email"
+									placeholder="you@example.com"
+									required
+									autocomplete="email"
+									class="w-full rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+								/>
+								@fieldError("email-error", "A valid email is required.")
+							</div>
+							<div class="flex flex-col gap-1.5">
+								@fieldLabel("phone", "Phone", true)
+								<input
+									type="tel"
+									id="phone"
+									name="phone"
+									placeholder="+91 98765 43210"
+									autocomplete="tel"
+									class="w-full rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+								/>
+							</div>
+						</div>
+					</div>
+				</div>
+				<!-- Project -->
+				<div>
+					@sectionLabel("Project")
+					<div class="flex flex-col gap-4">
+						<div class="flex flex-col gap-1.5">
+							@fieldLabel("service", "Type of work", false)
+							<div class="relative">
+								<select
+									id="service"
+									name="service"
+									required
+									class="w-full appearance-none rounded-md border border-border scheme-dark bg-secondary/40 px-3.5 py-2.5 pr-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+								>
+									<option value="" disabled selected>Select a service</option>
+									<option value="fullstack">Full-stack web development</option>
+									<option value="backend">Backend development</option>
+									<option value="crossplatform">Cross-platform app development</option>
+									<option value="fullstack_app">Full-stack + app development</option>
+									<option value="other">Other / combination</option>
+								</select>
+								<svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<path d="m6 9 6 6 6-6"></path>
+								</svg>
+							</div>
+							@fieldError("service-error", "Please select a service type.")
+						</div>
+						<div class="flex flex-col gap-1.5">
+							@fieldLabel("title", "Project title", false)
+							<input
+								type="text"
+								id="title"
+								name="title"
+								placeholder="e.g. Inventory management system"
+								required
+								class="w-full rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+							/>
+							@fieldError("title-error", "Give the project a short name.")
+						</div>
+						<div class="flex flex-col gap-1.5">
+							@fieldLabel("description", "Description", false)
+							<textarea
+								id="description"
+								name="description"
+								placeholder="What does the project do? Who is it for? Any existing tech stack or constraints?"
+								required
+								class="min-h-[110px] w-full resize-y rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+							></textarea>
+							@fieldError("description-error", "A description is required.")
+						</div>
+						<div class="flex flex-col gap-1.5">
+							@fieldLabel("tech_pref", "Tech preferences", true)
+							<input
+								type="text"
+								id="tech_pref"
+								name="tech_pref"
+								placeholder="e.g. Go backend, React frontend, PostgreSQL"
+								class="w-full rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+							/>
+							<p class="text-xs leading-relaxed text-muted-foreground/70">Leave blank if you have no preference.</p>
+						</div>
+					</div>
+				</div>
+				<!-- Timeline & budget -->
+				<div>
+					@sectionLabel("Timeline & budget")
+					<div class="flex flex-col gap-4">
+						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div class="flex flex-col gap-1.5">
+								@fieldLabel("timeline_days", "Expected timeline", false)
+								<div class="relative">
+									<input
+										type="number"
+										id="timeline_days"
+										name="timeline_days"
+										placeholder="30"
+										min="1"
+										required
+										class="w-full rounded-md border border-border bg-secondary/40 py-2.5 pl-3.5 pr-12 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+									/>
+									<span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">days</span>
+								</div>
+								@fieldError("timeline-error", "Please enter a number of days.")
+							</div>
+							<div class="flex flex-col gap-1.5">
+								@fieldLabel("daily_rate", "Daily rate you're offering", false)
+								<div class="relative">
+									<span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">₹</span>
+									<input
+										type="number"
+										id="daily_rate"
+										name="daily_rate"
+										placeholder="200"
+										min="200"
+										required
+										class="w-full rounded-md border border-border bg-secondary/40 py-2.5 pl-9 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [&:invalid:not(:placeholder-shown)]:border-[#f38ba8]"
+									/>
+								</div>
+								@fieldError("rate-error", "Minimum is ₹200/day.")
+							</div>
+						</div>
+						<p class="text-xs leading-relaxed text-[#f9e2af]">
+							Note: your expected timeline is an estimate — the actual time needed may be shorter or longer depending on scope and complexity. The final schedule will be agreed on before work begins.
+						</p>
+						<div id="estimated-total-group" class="hidden">
+							<p id="estimated-total" class="w-fit rounded-md border border-border bg-secondary/40 px-3 py-2 font-mono text-xs text-foreground"></p>
+						</div>
+					</div>
+				</div>
+				<!-- Attachments -->
+				<div>
+					<p class="mb-4 border-b border-border pb-2 font-mono text-xs uppercase tracking-wide text-primary">
+						Attachments <span class="normal-case tracking-normal text-muted-foreground">(optional)</span>
+					</p>
+					<div class="flex flex-col gap-1.5">
+						<div id="file-drop" role="button" tabindex="0" aria-label="Upload files" class="relative cursor-pointer rounded-md border border-dashed border-border bg-secondary/40 px-4 py-5 text-center transition-colors hover:border-primary/60 hover:bg-primary/5">
+							<input type="file" id="attachments" name="attachments" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.zip,.txt,.md" aria-label="Select files" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"/>
+							<svg class="mx-auto h-5 w-5 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 3v12"></path>
+								<path d="m7 8 5-5 5 5"></path>
+								<path d="M5 21h14"></path>
+							</svg>
+							<p class="mt-2 text-sm text-muted-foreground">
+								<span class="font-medium text-primary">Click to upload</span> or drag and drop
+							</p>
+							<p class="mt-1 text-xs text-muted-foreground/70">PDF, DOCX, images, ZIP, TXT — max 10 MB each</p>
+						</div>
+						<div id="file-list" class="flex flex-col gap-1.5"></div>
+					</div>
+				</div>
+				<!-- Additional notes -->
+				<div class="flex flex-col gap-1.5">
+					@fieldLabel("notes", "Anything else", true)
+					<textarea
+						id="notes"
+						name="notes"
+						placeholder="Deadlines, references, concerns, or anything I should know up front."
+						class="min-h-[80px] w-full resize-y rounded-md border border-border bg-secondary/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+					></textarea>
+				</div>
+				<!-- Submit -->
+				<div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+					<p class="min-w-[180px] flex-1 text-xs text-muted-foreground/70">I'll respond within 1–2 business days.</p>
+					<button
+						type="submit"
+						id="submit-btn"
+						class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+					>
+						Send request →
+					</button>
+				</div>
+			</form>
+		</div>
+		@templ.Raw("<script>" + strings.Replace(scriptContent, "__HOSTNAME__", types.EVHostname.Get().Value, 1) + "</script>")
+	</main>
 }

@@ -16,7 +16,9 @@ templ Base(serverCtx fiber.Ctx, metadata *types.Metadata, body templ.Component, 
 	<html lang="en">
 		@Metadata(metadata)
 		<body hx-ext="head-support">
-			@components.Header(serverCtx)
+			if condition := serverCtx.Locals(types.COTemplNoHeader); condition == nil || condition.(bool) != true {
+				@components.Header(serverCtx)
+			}
 			if body != nil {
 				@body
 			}
