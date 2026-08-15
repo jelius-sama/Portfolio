@@ -11,10 +11,11 @@ import (
     "git.jelius.dev/jelius-sama/Portfolio/api"
     "git.jelius.dev/jelius-sama/Portfolio/api/analytics"
     "git.jelius.dev/jelius-sama/Portfolio/api/blogs"
-    subsys_api "git.jelius.dev/jelius-sama/Portfolio/api/subsys"
+    "git.jelius.dev/jelius-sama/Portfolio/api/subsys"
     "git.jelius.dev/jelius-sama/Portfolio/mem"
     "git.jelius.dev/jelius-sama/Portfolio/middleware"
     "git.jelius.dev/jelius-sama/Portfolio/renderer"
+    subsys_renderer "git.jelius.dev/jelius-sama/Portfolio/renderer/subsys"
     "git.jelius.dev/jelius-sama/Portfolio/types"
     "github.com/gofiber/fiber/v3"
     "github.com/gofiber/fiber/v3/middleware/static"
@@ -75,7 +76,12 @@ func Router(app *fiber.App) {
     apiHandle.Get("/healthz", api.Healthz)
     apiHandle.Get("/version", api.Version)
 
-    apiOverride32MegabytesBody.Post("/work_req", subsys_api.WorkRequest)
+    apiOverride32MegabytesBody.Post("/work-request", subsys_api.WorkRequest)
+    if types.EVEnv.Get().Value == types.EMProd.String() {
+        app.Get("/assets/work-request", routerCtx.MiddlewareHandlers[types.MHStaticAsset], subsys_renderer.RenderWorkReq)
+    } else {
+        app.Get("/work-request", routerCtx.MiddlewareHandlers[types.MHNoCache], subsys_renderer.RenderWorkReq)
+    }
 
     // Analytics endpoints
     apiHandle.Get("/analytics/get/all", analytics.GetAllAnalyticsEvents)

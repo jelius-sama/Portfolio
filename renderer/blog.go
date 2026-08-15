@@ -53,6 +53,7 @@ func (v *ViewManager) RenderBlog(c fiber.Ctx) error {
         return fiber.NewError(fiber.StatusInternalServerError, "Internal Server Error")
     } else {
         markdownContent = string(content)
+        // TODO: Consider making these hardcoded strings an enum
         c.Locals("context", "blog")
         c.Locals("pseudo_path", "*")
 
