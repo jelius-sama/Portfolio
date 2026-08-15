@@ -35,7 +35,6 @@
 ├── api
 ├── assets
 ├── build
-├── cache
 ├── cmd
 ├── db
 ├── go.mod
@@ -43,11 +42,12 @@
 ├── legacy
 ├── LICENSE
 ├── Makefile
+├── mem
 ├── middleware
 ├── README.md
 ├── renderer
 ├── template
-├── tmp
+├── THIRD_PARTY_LICENSES
 └── types
 ```
 

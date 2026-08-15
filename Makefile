@@ -1,13 +1,15 @@
-BUILD_DIR := ./build
+BUILD_DIR ?= ./build
 
 # Config Options:
-HOST := https://jelius.dev
-ASSET_CDN_HOST := https://cdn.jelius.dev
+HOST ?= https://jelius.dev
+ASSET_CDN_HOST ?= https://cdn.jelius.dev
 VERSION := 3.0.5
-PORT := :6969
+PORT ?= :6969
 
 DEV_BIN := $(BUILD_DIR)/portfolio-dev
 BIN := $(BUILD_DIR)/portfolio
+
+ARCH ?= amd64
 
 .PHONY: dev build
 
@@ -30,11 +32,11 @@ build:
 	tailwindcss -i ./template/input.css -o ./assets/css/output-$(VERSION).css
 	bun run --cwd ./legacy/markdown/ build
 	templ generate
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "\
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -ldflags "\
 		    -s -w \
 		    -X main.Environment=production \
 		    -X main.Host=$(HOST) \
 		    -X main.AssetCDNHost=$(ASSET_CDN_HOST) \
 		    -X main.Version=$(VERSION) \
-			-X main.Port=:6500" \
+			-X main.Port=$(PORT)" \
 		    -trimpath -buildvcs=false -o $(BIN) ./cmd

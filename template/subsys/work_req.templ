@@ -11,10 +11,6 @@ templ WorkRequestEmail(emailData subsys_types.EmailData) {
 			<meta name="color-scheme" content="dark light"/>
 			<title>Work Request — { emailData.Title }</title>
 			<style>
-  /* Catppuccin Mocha, hardcoded — email clients can't read CSS custom
-     properties, so these are literal hex values rather than var(--x).
-     Accent (#fab387) = Catppuccin "Peach". If the site's actual --primary
-     resolves to a different orange, it's this one hex, everywhere below. */
   :root{color-scheme:dark light}
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#1e1e2e;color:#cdd6f4;font-family:'Inter',system-ui,Arial,sans-serif;font-size:15px;line-height:1.6;padding:32px 16px}
