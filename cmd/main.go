@@ -36,6 +36,10 @@ func init() {
     if u, err := url.Parse(Host); err != nil {
         logger.Panic(err)
     } else {
+        // NOTE: Domain name in this case is supposed to be the literal name of the domain with no TLD
+        // For example: if the domain is `example.com`, the domain name would be `example`.
+        //              if the domain is `sub.example.com`, the domain name would be `sub`.
+
         // Grab everything up to the very first dot
         if idx := strings.Index(u.Host, "."); idx != -1 {
             env = append(env,
@@ -61,6 +65,7 @@ func init() {
 
     env = append(env,
         types.Env{Key: types.EVEnv.Get().Key, Value: Environment},
+        // NOTE: The hostname related ENV values are unparsed hostnames and could include the protocol prefix
         types.Env{Key: types.EVHostname.Get().Key, Value: Host},
         types.Env{Key: types.EVAssetCDNHostname.Get().Key, Value: AssetCDNHost},
         types.Env{Key: types.EVVersion.Get().Key, Value: Version},

@@ -6,6 +6,7 @@ import (
     "fmt"
     "net"
     "net/http"
+    "net/url"
     "os"
     "path/filepath"
     "regexp"
@@ -192,9 +193,19 @@ func buildEmailHTML(ctx fiber.Ctx, req subsys_types.WorkReq) (string, error) {
     return buf.String(), nil
 }
 
+// TODO: Maybe consider streaming request body instead of consuming at once
+// Implications: might require refactoring on other API handleres, needs careful research and consideration
 func WorkRequest(c fiber.Ctx) error {
+    var parsedHostname, hostnameParseErr = url.Parse(types.EVHostname.Get().Value)
+    if hostnameParseErr != nil {
+        return c.Status(fiber.StatusInternalServerError).JSON(types.ErrorRespLegacy{
+            Message: "Something went wrong!",
+        })
+    }
+
     var origin = c.Get("Origin")
-    if origin == "https://work.jelius.dev" || origin == "https://freelance.jelius.dev" {
+    if origin == fmt.Sprintf("%s://work.%s", parsedHostname.Scheme, parsedHostname.Hostname()) ||
+        origin == fmt.Sprintf("%s://freelance.%s", parsedHostname.Scheme, parsedHostname.Hostname()) {
         c.Set("Access-Control-Allow-Origin", origin)
     }
     c.Set("Vary", "Origin")
