@@ -168,7 +168,7 @@
         submitBtn.textContent = 'Sending…';
 
         try {
-            const res = await fetch('__HOSTNAME__/api/work-req', {
+            const res = await fetch('__HOSTNAME__/api/work-request', {
                 method: 'POST',
                 body: data,
             });

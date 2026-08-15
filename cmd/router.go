@@ -76,7 +76,7 @@ func Router(app *fiber.App) {
     apiHandle.Get("/healthz", api.Healthz)
     apiHandle.Get("/version", api.Version)
 
-    apiOverride32MegabytesBody.Post("/work-req", subsys_api.WorkRequest)
+    apiOverride32MegabytesBody.Post("/work-request", subsys_api.WorkRequest)
     if types.EVEnv.Get().Value == types.EMProd.String() {
         app.Get("/assets/work-request", routerCtx.MiddlewareHandlers[types.MHStaticAsset], subsys_renderer.RenderWorkReq)
     } else {
