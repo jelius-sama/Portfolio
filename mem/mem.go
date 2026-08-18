@@ -171,3 +171,17 @@ func (s *TTLStore[K, V]) Stop() {
     close(s.stopCh)
 }
 
+// SetKeepExpiry updates the value for an existing key WITHOUT resetting its
+// expiry, unlike SetTTL (which always sets expiresAt to now+ttl). Use this
+// when updating part of a value — e.g. flipping one flag — where extending
+// the original deadline would be wrong. Returns false if key doesn't
+// currently exist (nothing to preserve the expiry of).
+func (s *TTLStore[K, V]) SetKeepExpiry(key K, value V) bool {
+    e, ok := s.store.Get(key)
+    if !ok {
+        return false
+    }
+    s.store.Set(key, entry[V]{val: value, expiresAt: e.expiresAt})
+    return true
+}
+
