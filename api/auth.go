@@ -1,10 +1,10 @@
 package api
 
 import (
-    "bytes"
     "crypto/rand"
     "crypto/rsa"
     "crypto/sha512"
+    "crypto/subtle"
     "crypto/x509"
     "database/sql"
     "encoding/base64"
@@ -13,6 +13,7 @@ import (
     "net/http"
     "os"
     "path/filepath"
+    "strings"
     "time"
 
     "git.jelius.dev/jelius-sama/Portfolio/db"
@@ -93,14 +94,23 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         }
     }
 
-    var email string = c.FormValue("email")
-    var password string = c.FormValue("password")
-
-    // Generic error to use used throughout, see server logs for real error messages
+    // Generic error used throughout, see server logs for real error messages
     var errUnthorized types.ErrorResp = types.ErrorResp{
         Code:    fiber.StatusUnauthorized,
         Message: "Attempted unauthorized access will have bad consequences. You have been warned!",
     }
+
+    // 1. PoW gate. Consumes this token's authenticate stage — if it was
+    // already used for authenticate (or never solved, or expired), this
+    // fails before anything else runs. VerifyAndConsume hands back the
+    // token itself, which step 2 needs to bind against the ciphertext.
+    var powToken, powErr = GetPowCtx().VerifyAndConsume(c, mem.PoWStageAuthenticate)
+    if powErr != nil {
+        return c.Status(fiber.StatusUnauthorized).JSON(errUnthorized)
+    }
+
+    var email string = c.FormValue("email")
+    var password string = c.FormValue("password")
 
     if len(email) == 0 || len(password) == 0 {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
@@ -137,14 +147,33 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
+    // 2. The plaintext is "token:password". Split it and require the
+    // embedded token to match the one just verified/consumed above — this
+    // is the binding step: a captured request body is only decryptable
+    // into a plaintext whose token is still valid, and that token is
+    // already spent the moment this handler succeeds once.
+    var parts = strings.SplitN(string(plainText), ":", 2)
+    if len(parts) != 2 || parts[0] != powToken {
+        return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
+    }
+
+    // 3. Reassign plainText to just the password half — everything below
+    // this line is unchanged from before.
+    plainText = []byte(parts[1])
+
     // One-way hash the plaintext password using SHA-512
     var hasher = sha512.New()
     hasher.Write(plainText)
     var hashedPassword = hasher.Sum(nil)
     var hashedAdminPass = []byte(adminCred.HashedPassword)
 
-    // Compare against the hardcoded hash
-    if bytes.Equal(hashedAdminPass, hashedPassword) {
+    // Compare against the hardcoded hash. subtle.ConstantTimeCompare
+    // instead of bytes.Equal — a byte-by-byte compare returns early on the
+    // first mismatch, which leaks how many leading bytes matched via
+    // response timing. Doesn't matter much against a 64-byte SHA-512
+    // digest in practice, but it's the correct primitive for comparing
+    // secret-derived values and costs nothing here.
+    if subtle.ConstantTimeCompare(hashedAdminPass, hashedPassword) != 1 {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
