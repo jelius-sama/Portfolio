@@ -150,8 +150,8 @@ templ Login() {
 				const importPublicKey = (pem) =>
 					crypto.subtle.importKey('spki', pemToArrayBuffer(pem), { name: 'RSA-OAEP', hash: 'SHA-512' }, false, ['encrypt']);
 
-				const encryptPassword = async (publicKey, password) => {
-					const data = new TextEncoder().encode(password);
+				const encryptPayload = async (publicKey, payload) => {
+					const data = new TextEncoder().encode(payload);
 					const encrypted = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, publicKey, data);
 					return arrayBufferToBase64(encrypted);
 				};
@@ -184,15 +184,29 @@ templ Login() {
 						const public_key = await keyRes.text();
 						addResult('key acquired');
 
+						// Bind the encrypted payload to this PoW token (token +
+						// ":" + password, not just password) so a captured
+						// request body can't be replayed once the token's spent
+						// or expired — the server checks the embedded token
+						// against the request's PoW token before it ever
+						// decrypts anything further.
 						addLine('authenticate');
 						const publicKey = await importPublicKey(public_key);
-						const encryptedPassword = await encryptPassword(publicKey, password);
+						const encryptedPassword = await encryptPayload(publicKey, `${token}:${password}`);
 
+						// Same token/nonce reused here, not re-solved — the PoW
+						// token is valid for two uses (public-key fetch, then
+						// authenticate), so a normal login only solves the
+						// challenge once.
 						const body = `email=${encodeURIComponent(email)}&password=${encodeURIComponent(encryptedPassword)}`;
 						const authRes = await fetch('/api/authenticate', {
 							method: 'POST',
 							credentials: 'same-origin',
-							headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+							headers: {
+								'Content-Type': 'application/x-www-form-urlencoded',
+								'X-PoW-Token': token,
+								'X-PoW-Nonce': nonce,
+							},
 							body,
 						});
 						if (!authRes.ok) throw new Error(await parseErrorResponse(authRes));
