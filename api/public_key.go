@@ -21,7 +21,7 @@ func GetPowCtx() *mem.PoWChallengeStore {
 // No matter how this handler is invoked, the code physically cannot reach
 // `getAdminCredential()` without going through the middleware.
 func GetPublicKey(c fiber.Ctx) error {
-    if err := GetPowCtx().VerifyAndConsume(c); err != nil {
+    if _, err := GetPowCtx().VerifyAndConsume(c, mem.PoWStagePublicKey); err != nil {
         return c.Status(fiber.StatusUnauthorized).JSON(types.ErrorResp{
             Code:    fiber.StatusUnauthorized,
             Message: "Attempted unauthorized access will have bad consequences. You have been warned!",

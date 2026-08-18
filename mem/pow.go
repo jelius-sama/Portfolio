@@ -147,7 +147,10 @@ func (s *PoWChallengeStore) IssueHandler() fiber.Handler {
 
 // VerifyAndConsume checks the X-PoW-Token / X-PoW-Nonce headers on c
 // against a stored challenge and, if valid, marks the given stage
-// consumed. Returns nil on success, a *fiber.Error otherwise.
+// consumed. Returns the verified token on success (callers that
+// need to bind something else — e.g. a decrypted payload — to this exact
+// challenge use it for that; RequireSolved discards it) and "" + error
+// otherwise.
 //
 // A stage that's already been consumed on this token is rejected even if
 // the other stage still has its use available — this is what stops an
@@ -156,37 +159,37 @@ func (s *PoWChallengeStore) IssueHandler() fiber.Handler {
 // once BOTH stages have been consumed; until then it's re-stored with its
 // original expiry untouched (see SetKeepExpiry in store.go) so partially
 // using a token can't extend its 2-minute lifetime.
-func (s *PoWChallengeStore) VerifyAndConsume(c fiber.Ctx, stage PoWStage) error {
+func (s *PoWChallengeStore) VerifyAndConsume(c fiber.Ctx, stage PoWStage) (string, error) {
     var token = c.Get(powChallengeTokenHeader)
     var nonce = c.Get(powChallengeNonceHeader)
 
     if len(token) == 0 || len(nonce) == 0 {
-        return fiber.NewError(fiber.StatusUnauthorized, "missing proof-of-work token/nonce")
+        return "", fiber.NewError(fiber.StatusUnauthorized, "missing proof-of-work token/nonce")
     }
     if len(nonce) > powChallengeMaxNonceLen {
-        return fiber.NewError(fiber.StatusBadRequest, "nonce too long")
+        return "", fiber.NewError(fiber.StatusBadRequest, "nonce too long")
     }
 
     var state, ok = s.challenges.GetTTL(token)
     if !ok {
-        return fiber.NewError(fiber.StatusUnauthorized, "challenge not found or expired")
+        return "", fiber.NewError(fiber.StatusUnauthorized, "challenge not found or expired")
     }
 
     switch stage {
     case PoWStagePublicKey:
         if state.publicKeyConsumed {
-            return fiber.NewError(fiber.StatusUnauthorized, "challenge already used for this stage")
+            return "", fiber.NewError(fiber.StatusUnauthorized, "challenge already used for this stage")
         }
     case PoWStageAuthenticate:
         if state.authConsumed {
-            return fiber.NewError(fiber.StatusUnauthorized, "challenge already used for this stage")
+            return "", fiber.NewError(fiber.StatusUnauthorized, "challenge already used for this stage")
         }
     default:
-        return fiber.NewError(fiber.StatusBadRequest, "unknown proof-of-work stage")
+        return "", fiber.NewError(fiber.StatusInternalServerError, "unknown proof-of-work stage")
     }
 
     if !solvesPoWChallenge(token, nonce, state.difficulty) {
-        return fiber.NewError(fiber.StatusUnauthorized, "invalid proof-of-work solution")
+        return "", fiber.NewError(fiber.StatusUnauthorized, "invalid proof-of-work solution")
     }
 
     switch stage {
@@ -202,7 +205,7 @@ func (s *PoWChallengeStore) VerifyAndConsume(c fiber.Ctx, stage PoWStage) error 
         s.challenges.SetKeepExpiry(token, state)
     }
 
-    return nil
+    return token, nil
 }
 
 // RequireSolved is a thin middleware wrapper around VerifyAndConsume, for
@@ -210,7 +213,7 @@ func (s *PoWChallengeStore) VerifyAndConsume(c fiber.Ctx, stage PoWStage) error 
 // identifies which of the token's two uses this route consumes.
 func (s *PoWChallengeStore) RequireSolved(stage PoWStage) fiber.Handler {
     return func(c fiber.Ctx) error {
-        if err := s.VerifyAndConsume(c, stage); err != nil {
+        if _, err := s.VerifyAndConsume(c, stage); err != nil {
             return err
         }
         return c.Next()
