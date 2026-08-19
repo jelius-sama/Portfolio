@@ -62,7 +62,7 @@ func init() {
     }
     types.HiddenPages = map[string]types.Page{
         "/login":     types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{middleware.IsAdmin, routerCtx.UI.RenderLogin}},
-        "/dasbhoard": types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{middleware.IsAdmin, routerCtx.UI.RenderDashboard}},
+        "/dashboard": types.Page{Handler: routerCtx.MiddlewareHandlers[types.MHHTMXCache], Handlers: []any{middleware.IsAdmin, routerCtx.UI.RenderDashboard}},
     }
 }
 

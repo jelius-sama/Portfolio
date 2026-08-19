@@ -8,6 +8,7 @@ import (
     "crypto/x509"
     "database/sql"
     "encoding/base64"
+    "encoding/hex"
     "encoding/pem"
     "fmt"
     "net/http"
@@ -100,7 +101,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         Message: "Attempted unauthorized access will have bad consequences. You have been warned!",
     }
 
-    // 1. PoW gate. Consumes this token's authenticate stage — if it was
+    // PoW gate. Consumes this token's authenticate stage — if it was
     // already used for authenticate (or never solved, or expired), this
     // fails before anything else runs. VerifyAndConsume hands back the
     // token itself, which step 2 needs to bind against the ciphertext.
@@ -147,17 +148,24 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
-    // 2. The plaintext is "token:password". Split it and require the
-    // embedded token to match the one just verified/consumed above — this
-    // is the binding step: a captured request body is only decryptable
-    // into a plaintext whose token is still valid, and that token is
-    // already spent the moment this handler succeeds once.
+    // The plaintext is "fingerprint:password", where fingerprint is
+    // the first 16 bytes of sha512(token), hex-encoded — not the raw
+    // token. The client does this purely to shrink the RSA-OAEP payload
+    // (OAEP's max message length shrinks with key size + hash size, and a
+    // 128-char raw token was pushing that limit); it doesn't change what's
+    // actually being verified. Recompute the same fingerprint from
+    // powToken and compare — this is still exactly the same binding
+    // check, just against a shorter derived value instead of the token
+    // itself.
+    var fingerprintSum = sha512.Sum512([]byte(powToken))
+    var tokenFingerprint = hex.EncodeToString(fingerprintSum[:16])
+
     var parts = strings.SplitN(string(plainText), ":", 2)
-    if len(parts) != 2 || parts[0] != powToken {
+    if len(parts) != 2 || parts[0] != tokenFingerprint {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
-    // 3. Reassign plainText to just the password half — everything below
+    // Reassign plainText to just the password half — everything below
     // this line is unchanged from before.
     plainText = []byte(parts[1])
 
@@ -165,7 +173,11 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     var hasher = sha512.New()
     hasher.Write(plainText)
     var hashedPassword = hasher.Sum(nil)
-    var hashedAdminPass = []byte(adminCred.HashedPassword)
+    var hashedAdminPass, hexErr = hex.DecodeString(adminCred.HashedPassword)
+    if hexErr != nil {
+        logger.Error(hexErr)
+        return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
+    }
 
     // Compare against the hardcoded hash. subtle.ConstantTimeCompare
     // instead of bytes.Equal — a byte-by-byte compare returns early on the
@@ -186,6 +198,11 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         })
     }
 
+    // TODO: Instead of setting `auth_token`, send HTMX template to handle additional OTP verification
+    // INFO: There will not be any cookie tracking the login state, once login state is done, the HTMX
+    // component would be send, the page will not refresh, the user can do the OTP verification, if the
+    // user refreshes the page for some reason the whole auth flow needs to be re-done. Once OTP
+    // verification is done, we will set the `auth_token`, this will be implemented in `auth/stage-3` branch.
     c.Cookie(&fiber.Cookie{
         Name:     "auth_token",
         Value:    token.String(),

@@ -147,6 +147,9 @@ templ Login() {
 					return btoa(binary);
 				};
 
+				const arrayBufferToHex = (buf) =>
+					[...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 				const importPublicKey = (pem) =>
 					crypto.subtle.importKey('spki', pemToArrayBuffer(pem), { name: 'RSA-OAEP', hash: 'SHA-512' }, false, ['encrypt']);
 
@@ -192,7 +195,9 @@ templ Login() {
 						// decrypts anything further.
 						addLine('authenticate');
 						const publicKey = await importPublicKey(public_key);
-						const encryptedPassword = await encryptPayload(publicKey, `${token}:${password}`);
+						const tokenDigest = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(token));
+						const tokenFingerprint = arrayBufferToHex(tokenDigest.slice(0, 16));
+						const encryptedPassword = await encryptPayload(publicKey, `${tokenFingerprint}:${password}`);
 
 						// Same token/nonce reused here, not re-solved — the PoW
 						// token is valid for two uses (public-key fetch, then
