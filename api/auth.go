@@ -19,9 +19,11 @@ import (
 
     "git.jelius.dev/jelius-sama/Portfolio/db"
     "git.jelius.dev/jelius-sama/Portfolio/mem"
+    "git.jelius.dev/jelius-sama/Portfolio/renderer"
+    "git.jelius.dev/jelius-sama/Portfolio/template/pages"
     "git.jelius.dev/jelius-sama/Portfolio/types"
     "github.com/gofiber/fiber/v3"
-    "github.com/google/uuid"
+    libmailer "github.com/jelius-sama/libmailer/api"
     "github.com/jelius-sama/logger"
 )
 
@@ -189,31 +191,59 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
-    var token, err = uuid.NewUUID()
-    if err != nil {
-        logger.Error(c.Path(), err.Error())
+    // Password verified. Do NOT set auth_token / create a session yet —
+    // OTP is mandatory before the session goes live.
+    var code, codeErr = mem.GenerateOTPCode()
+    if codeErr != nil {
+        logger.Error(codeErr)
         return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
             Code:    fiber.StatusInternalServerError,
             Message: "Internal Server Error",
         })
     }
 
-    // TODO: Instead of setting `auth_token`, send HTMX template to handle additional OTP verification
-    // INFO: There will not be any cookie tracking the login state, once login state is done, the HTMX
-    // component would be send, the page will not refresh, the user can do the OTP verification, if the
-    // user refreshes the page for some reason the whole auth flow needs to be re-done. Once OTP
-    // verification is done, we will set the `auth_token`, this will be implemented in `auth/stage-3` branch.
-    c.Cookie(&fiber.Cookie{
-        Name:     "auth_token",
-        Value:    token.String(),
-        Expires:  time.Now().Add(6 * time.Hour),
-        HTTPOnly: true,
-        Secure:   true,
-        SameSite: "Strict",
-    })
+    var pendingToken, tokenErr = mem.GenerateOTPPendingToken()
+    if tokenErr != nil {
+        logger.Error(tokenErr)
+        return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
+            Code:    fiber.StatusInternalServerError,
+            Message: "Internal Server Error",
+        })
+    }
 
-    mem.AdminSession.Create(token.String())
+    mem.AdminLoginOTP.Create(pendingToken, code)
 
-    return c.SendStatus(fiber.StatusNoContent)
+    if mailErr := sendOTPEmail(adminCred.ServerEmail, adminCred.Email, code); mailErr != nil {
+        logger.Error(mailErr)
+        // Don't leave a valid, guessable code sitting in the store for an
+        // email that never actually went out.
+        mem.AdminLoginOTP.Destroy(pendingToken)
+        return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
+            Code:    fiber.StatusInternalServerError,
+            Message: "Internal Server Error",
+        })
+    }
+
+    // render the actual OTP-entry HTMX fragment here, with
+    // pendingToken as a hidden field.
+    c.Locals("pending_token", pendingToken)
+    c.Locals(types.CORenderBodyOnly, true)
+    return renderer.Renderer(c, nil, pages.OTPForm(c))
+}
+
+func sendOTPEmail(from, to, code string) error {
+    var cfg, err = libmailer.LoadConfig()
+    if err != nil {
+        return err
+    }
+    return libmailer.SendMail(
+        cfg,
+        from,
+        to,
+        // TODO: Implement better UI
+        "Your admin login code",
+        fmt.Sprintf("<p>Your login code is <strong>%s</strong>. It expires in 2 minutes.</p>", code),
+        nil, nil, nil,
+    )
 }
 

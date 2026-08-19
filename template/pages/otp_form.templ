@@ -1,0 +1,17 @@
+package pages
+
+import "github.com/gofiber/fiber/v3"
+import "fmt"
+
+templ OTPForm(serverCtx fiber.Ctx) {
+	{{
+		var token = serverCtx.Locals("pending_token")
+		if token != nil {
+			token = token.(string)
+		}
+	}}
+	@Error(fiber.StatusNotImplemented, &fiber.Error{
+		Code:    fiber.StatusNotImplemented,
+		Message: fmt.Sprintf("Active work on this feature is ongoing, in the mean time you can visit other parts of this application. Here is the token: %s", token),
+	})
+}

@@ -25,8 +25,28 @@ func Renderer(c fiber.Ctx, metadata *types.Metadata, bodyContent templ.Component
     var page types.PageContext = types.PageContext{}
     var buf strings.Builder
 
+    if condition := c.Locals(types.CORenderBodyOnly); condition != nil && condition.(bool) == true {
+        page.HasInternalOverride = true
+        page.IsPartial = true
+        page.TargetPart = types.TPUndefined.Into(types.TPBody.String())
+    }
+
+    if condition := c.Locals(types.CORenderHeadOnly); condition != nil && condition.(bool) == true {
+        page.HasInternalOverride = true
+        page.IsPartial = true
+        page.TargetPart = types.TPUndefined.Into(types.TPHead.String())
+    }
+
+    if condition := c.Locals(types.CORenderHeadAndBody); condition != nil && condition.(bool) == true {
+        page.HasInternalOverride = true
+        page.IsPartial = true
+        page.TargetPart = types.TPUndefined.Into(types.TPBoth.String())
+    }
+
     if condition := c.Locals(types.CORenderFullPage); condition == nil || condition.(bool) != true {
-        page.DetermineRenderMode(c)
+        if page.HasInternalOverride == false {
+            page.DetermineRenderMode(c)
+        }
         if (page.IsPartial && page.TargetPart != types.TPBody) || !page.IsPartial {
             page.Metadata = metadata
         }

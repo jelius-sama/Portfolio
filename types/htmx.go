@@ -20,9 +20,11 @@ const (
 
 // PageContext holds metadata about the current request lifecycle
 type PageContext struct {
-    Metadata   *Metadata
-    IsPartial  bool
-    TargetPart TargetPart
+    HasOverride         bool
+    HasInternalOverride bool
+    Metadata            *Metadata
+    IsPartial           bool
+    TargetPart          TargetPart
 }
 
 func (tp TargetPart) String() string {
@@ -58,9 +60,9 @@ func (pc *PageContext) DetermineRenderMode(c fiber.Ctx) {
         var parsedURL, _ = url.Parse(c.Get("HX-Current-URL"))
 
         if parsedURL.Path != c.Path() {
-            pc.TargetPart = TPUndefined.Into("both")
+            pc.TargetPart = TPUndefined.Into(TPBoth.String())
         } else {
-            pc.TargetPart = TPUndefined.Into("body")
+            pc.TargetPart = TPUndefined.Into(TPBody.String())
         }
         return
     }
