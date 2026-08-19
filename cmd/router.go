@@ -102,6 +102,7 @@ func Router(app *fiber.App) {
     apiHandle.Post("/authenticate", api.AuthenticateAdmin)
     apiHandle.Get("/challenge", api.GetPowCtx().IssueHandler())
     apiHandle.Get("/public-key", api.GetPublicKey)
+    apiHandle.Post("/verify-otp", api.VerifyOTP)
 
     if types.EVEnv.Get().Value == types.EMProd.String() {
         var assetDir = filepath.Join(types.EVDataDir.Get().Value, "assets")

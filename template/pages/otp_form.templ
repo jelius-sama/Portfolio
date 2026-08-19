@@ -1,7 +1,9 @@
 package pages
 
-import "github.com/gofiber/fiber/v3"
-import "fmt"
+import (
+	"git.jelius.dev/jelius-sama/Portfolio/template/components"
+	"github.com/gofiber/fiber/v3"
+)
 
 templ OTPForm(serverCtx fiber.Ctx) {
 	{{
@@ -10,8 +12,158 @@ templ OTPForm(serverCtx fiber.Ctx) {
 			token = token.(string)
 		}
 	}}
-	@Error(fiber.StatusNotImplemented, &fiber.Error{
-		Code:    fiber.StatusNotImplemented,
-		Message: fmt.Sprintf("Active work on this feature is ongoing, in the mean time you can visit other parts of this application. Here is the token: %s", token),
-	})
+	<main id="verify-otp" class="relative isolate flex min-h-[calc(100vh-(((var(--spacing)*8)*(var(--text-multiplier)+0.6))+(var(--text-xs))))] flex-col items-center justify-center overflow-hidden bg-background px-6 py-24">
+		<div
+			class="pointer-events-none absolute left-1/2 top-0 -z-10 h-[32rem] w-[64rem] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/10 blur-3xl"
+			aria-hidden="true"
+		></div>
+		<div class="mx-auto flex w-full max-w-md flex-col items-center text-center">
+			<div class="flex h-16 w-16 items-center justify-center rounded-full bg-primary">
+				<svg class="h-7 w-7 text-primary-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+					<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+				</svg>
+			</div>
+			<h1 class="mt-6 font-mono text-2xl font-bold text-foreground sm:text-3xl">Verify OTP</h1>
+			<p class="mt-2 text-sm text-muted-foreground">Enter the code sent to your email</p>
+		</div>
+		<div class="mt-10 w-full max-w-md">
+			@components.Terminal("verify") {
+				<form id="otp-form" class="space-y-5" autocomplete="off">
+					<input
+						id="pending-token"
+						name="pending_token"
+						type="hidden"
+						value={ token }
+					/>
+					<div>
+						<label for="otp-code" class="block font-mono text-xs text-muted-foreground">code</label>
+						<input
+							id="otp-code"
+							name="code"
+							type="text"
+							required
+							autocomplete="one-time-code"
+							placeholder="000000"
+							maxlength="6"
+							class="mt-1.5 w-full rounded-md border border-border bg-secondary/40 px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+						/>
+					</div>
+					<button
+						id="otp-submit"
+						type="submit"
+						class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+					>
+						<svg id="otp-spinner" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+						</svg>
+						<span id="otp-submit-label">Verify</span>
+					</button>
+				</form>
+				<div id="otp-status" class="mt-6 space-y-1.5 font-mono text-xs"></div>
+				<div id="otp-error"></div>
+			}
+		</div>
+		<script>
+			(function () {
+				const form = document.getElementById('otp-form');
+				const codeInput = document.getElementById('otp-code');
+				const submitBtn = document.getElementById('otp-submit');
+				const submitLabel = document.getElementById('otp-submit-label');
+				const spinner = document.getElementById('otp-spinner');
+				const statusEl = document.getElementById('otp-status');
+				const errorEl = document.getElementById('otp-error');
+
+				const addLine = (command) => {
+					const p = document.createElement('p');
+					const prompt = document.createElement('span');
+					prompt.className = 'text-primary';
+					prompt.textContent = '$ ';
+					p.appendChild(prompt);
+					p.appendChild(document.createTextNode(command));
+					statusEl.appendChild(p);
+				};
+
+				const addResult = (text, isError) => {
+					const p = document.createElement('p');
+					p.className = isError ? 'text-[#f38ba8]' : 'text-muted-foreground';
+					p.textContent = text;
+					statusEl.appendChild(p);
+				};
+
+				const showError = (message) => {
+					errorEl.replaceChildren();
+					const card = document.createElement('div');
+					card.className = 'mt-4 rounded-md border border-[#f38ba8]/40 bg-card px-4 py-3 text-center';
+					const p = document.createElement('p');
+					p.className = 'font-mono text-sm text-[#f38ba8]';
+					p.textContent = message;
+					card.appendChild(p);
+					errorEl.appendChild(card);
+				};
+
+				const setLoading = (loading) => {
+					submitBtn.disabled = loading;
+					codeInput.disabled = loading;
+					spinner.classList.toggle('hidden', !loading);
+					submitLabel.textContent = loading ? 'Verifying…' : 'Verify';
+				};
+
+				const parseErrorResponse = async (res) => {
+					try {
+						const body = await res.json();
+						if (body && body.message) return body.message;
+					} catch (e) {
+						// non-JSON body — fall through to generic message
+					}
+					return `Request failed (${res.status})`;
+				};
+
+				form.addEventListener('submit', async (evt) => {
+					evt.preventDefault();
+					errorEl.replaceChildren();
+					statusEl.replaceChildren();
+					setLoading(true);
+
+					try {
+						addLine('verify otp');
+						const formData = new FormData(form);
+						const codeValue = codeInput.value;
+						if (!codeValue) {
+							throw new Error('OTP code is required');
+						}
+						formData.set('code', codeValue);
+
+						const verifyRes = await fetch('/api/verify-otp', {
+							method: 'POST',
+							credentials: 'same-origin',
+							body: formData,
+						});
+
+						if (verifyRes.status === 401) {
+							const redirectUrl = verifyRes.headers.get('HX-Redirect');
+							if (redirectUrl.length != 0) {
+								window.tui.toast.add({
+									type: "error",
+									description: "Login failed, redirecting...",
+								});
+								window.location.href = redirectUrl;
+								return;
+							}
+						}
+
+						if (!verifyRes.ok) throw new Error(await parseErrorResponse(verifyRes));
+						addResult('verified');
+						// Redirect to dashboard
+						window.location.href = '/dashboard';
+					} catch (err) {
+						const message = err && err.message ? err.message : 'Something went wrong.';
+						addResult(message, true);
+						showError(message);
+						setLoading(false);
+					}
+				});
+			})();
+		</script>
+	</main>
 }
