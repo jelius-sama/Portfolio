@@ -20,6 +20,7 @@ import (
     "git.jelius.dev/jelius-sama/Portfolio/db"
     "git.jelius.dev/jelius-sama/Portfolio/mem"
     "git.jelius.dev/jelius-sama/Portfolio/renderer"
+    "git.jelius.dev/jelius-sama/Portfolio/template/components"
     "git.jelius.dev/jelius-sama/Portfolio/template/pages"
     "git.jelius.dev/jelius-sama/Portfolio/types"
     "github.com/gofiber/fiber/v3"
@@ -213,10 +214,20 @@ func AuthenticateAdmin(c fiber.Ctx) error {
 
     mem.AdminLoginOTP.Create(pendingToken, code)
 
-    if mailErr := sendOTPEmail(adminCred.ServerEmail, adminCred.Email, code); mailErr != nil {
-        logger.Error(mailErr)
+    var mailHtmlBody, htmlBuildErr = buildEmailHTML(c, &code)
+    if htmlBuildErr != nil {
+        logger.Error(htmlBuildErr)
         // Don't leave a valid, guessable code sitting in the store for an
         // email that never actually went out.
+        mem.AdminLoginOTP.Destroy(pendingToken)
+        return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
+            Code:    fiber.StatusInternalServerError,
+            Message: "Internal Server Error",
+        })
+    }
+
+    if mailErr := sendOTPEmail(adminCred.ServerEmail, adminCred.Email, &mailHtmlBody); mailErr != nil {
+        logger.Error(mailErr)
         mem.AdminLoginOTP.Destroy(pendingToken)
         return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
             Code:    fiber.StatusInternalServerError,
@@ -231,7 +242,16 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     return renderer.Renderer(c, nil, pages.OTPForm(c))
 }
 
-func sendOTPEmail(from, to, code string) error {
+func buildEmailHTML(c fiber.Ctx, code *string) (string, error) {
+    var buf strings.Builder
+    if err := components.OTPEmail(*code).Render(c.RequestCtx(), &buf); err != nil {
+        return "", fmt.Errorf("render email template: %w", err)
+    }
+
+    return buf.String(), nil
+}
+
+func sendOTPEmail(from, to string, body *string) error {
     var cfg, err = libmailer.LoadConfig()
     if err != nil {
         return err
@@ -240,9 +260,8 @@ func sendOTPEmail(from, to, code string) error {
         cfg,
         from,
         to,
-        // TODO: Implement better UI
         "Your admin login code",
-        fmt.Sprintf("<p>Your login code is <strong>%s</strong>. It expires in 2 minutes.</p>", code),
+        *body,
         nil, nil, nil,
     )
 }

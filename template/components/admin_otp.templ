@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Jelius Basumatary
+
+package components
+
+templ OTPEmail(otp string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<meta name="color-scheme" content="dark light"/>
+			<title>Admin Access Requested</title>
+			<style>
+  :root{color-scheme:dark light}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#1e1e2e;color:#cdd6f4;font-family:'Inter',system-ui,Arial,sans-serif;font-size:15px;line-height:1.6;padding:32px 16px}
+  .wrapper{max-width:620px;margin:0 auto}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#fab387;margin-bottom:8px}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-bottom:4px;color:#cdd6f4}
+  .subtitle{font-size:13px;color:#a6adc8;margin-bottom:24px}
+  .card{background:#181825;border:1px solid #45475a;border-radius:8px;overflow:hidden;margin-bottom:16px}
+  .card-body{padding:20px}
+  .otp-container{background:linear-gradient(135deg,#313244 0%,#1e1e2e 100%);border:2px solid #fab387;border-radius:12px;padding:32px;text-align:center;margin-bottom:16px}
+  .otp-label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#a6adc8;margin-bottom:16px;display:block}
+  .otp-code{font-family:'JetBrains Mono',monospace;font-size:48px;font-weight:700;letter-spacing:.15em;color:#fab387;word-break:break-all;user-select:all}
+  .otp-subtext{font-size:12px;color:#7f849c;margin-top:16px}
+  .prose{font-size:14px;color:#cdd6f4;line-height:1.7}
+  .divider{border:none;border-top:1px solid #45475a;margin:14px 0}
+  .warning-box{background:#313244;border-left:4px solid #f38ba8;border-radius:6px;padding:14px 16px;margin-bottom:16px}
+  .warning-title{font-size:12px;font-weight:600;color:#f38ba8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+  .warning-text{font-size:13px;color:#cdd6f4}
+  .footer{font-size:11px;color:#7f849c;text-align:center;margin-top:24px}
+  @media(max-width:480px){.otp-code{font-size:36px}.otp-container{padding:24px}}
+</style>
+		</head>
+		<body>
+			<div class="wrapper">
+				<div class="eyebrow">Security verification</div>
+				<h1>Verify yourself</h1>
+				<p class="subtitle">Enter this code to complete your admin verification</p>
+				<!-- OTP Code -->
+				<div class="otp-container">
+					<span class="otp-label">Your verification code</span>
+					<div class="otp-code">{ otp }</div>
+					<p class="otp-subtext">Valid for 2 minutes</p>
+				</div>
+				<!-- Instructions -->
+				<div class="card">
+					<div class="card-body">
+						<p class="prose">
+							Enter the 6-digit code above to verify your email address. Do not share this code with anyone.
+						</p>
+						<hr class="divider"/>
+						<span class="label">What to do next</span>
+						<p class="prose" style="margin-top:8px">
+							1. Copy the verification code above
+							<br/>
+							2. Return to the verification page
+							<br/>
+							3. Paste the code and submit
+						</p>
+					</div>
+				</div>
+				<!-- Security Warning -->
+				<div class="warning-box">
+					<div class="warning-title">⚠ Security notice</div>
+					<div class="warning-text">
+						If you didn't request this code, the server is under attack.
+					</div>
+				</div>
+				<!-- Footer Note -->
+				<p class="footer">Never share this code.</p>
+			</div>
+		</body>
+	</html>
+}
