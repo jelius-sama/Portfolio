@@ -215,9 +215,14 @@ templ Login() {
 							body,
 						});
 						if (!authRes.ok) throw new Error(await parseErrorResponse(authRes));
+						const htmlContent = await authRes.text();
 						addResult('authenticated');
-
-						window.location.href = '/dashboard';
+						window.tui.toast.add({
+							type: "info",
+							description: "Login successful, verify with OTP",
+						});
+						const mainElement = document.querySelector('main');
+						htmx.swap(mainElement, htmlContent, {swapStyle: 'outerHTML'});
 					} catch (err) {
 						const message = err && err.message ? err.message : 'Something went wrong.';
 						addResult(message, true);

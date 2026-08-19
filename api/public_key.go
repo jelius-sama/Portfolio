@@ -13,7 +13,7 @@ var pow *mem.PoWChallengeStore
 
 func GetPowCtx() *mem.PoWChallengeStore {
     if pow == nil {
-        pow = mem.NewPoWChallengeStore(5)
+        pow = mem.NewPoWChallengeStore(4)
     }
     return pow
 }
