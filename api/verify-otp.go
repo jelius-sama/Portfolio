@@ -9,7 +9,7 @@ import (
 )
 
 func VerifyOTP(c fiber.Ctx) error {
-    var pendingToken = c.FormValue("pending_token")
+    var pendingToken = string([]byte(c.FormValue("pending_token")))
     var submittedCode = c.FormValue("code")
 
     if len(pendingToken) == 0 || len(submittedCode) == 0 {

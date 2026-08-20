@@ -160,8 +160,8 @@ func (s *PoWChallengeStore) IssueHandler() fiber.Handler {
 // original expiry untouched (see SetKeepExpiry in store.go) so partially
 // using a token can't extend its 2-minute lifetime.
 func (s *PoWChallengeStore) VerifyAndConsume(c fiber.Ctx, stage PoWStage) (string, error) {
-    var token = c.Get(powChallengeTokenHeader)
-    var nonce = c.Get(powChallengeNonceHeader)
+    var token = string([]byte(c.Get(powChallengeTokenHeader)))
+    var nonce = string([]byte(c.Get(powChallengeNonceHeader)))
 
     if len(token) == 0 || len(nonce) == 0 {
         return "", fiber.NewError(fiber.StatusUnauthorized, "missing proof-of-work token/nonce")
