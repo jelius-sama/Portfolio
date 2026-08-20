@@ -9,7 +9,7 @@ import (
 )
 
 func VerifyOTP(c fiber.Ctx) error {
-    var pendingToken = c.FormValue("pending_token")
+    var pendingToken = string([]byte(c.FormValue("pending_token")))
     var submittedCode = c.FormValue("code")
 
     if len(pendingToken) == 0 || len(submittedCode) == 0 {
@@ -21,7 +21,6 @@ func VerifyOTP(c fiber.Ctx) error {
 
     // TODO: Maybe it would be better to move out logic from `mem` package into the handler
     // This was the `mem` package handles exclusively `.Get()`, `.Has()`, `.Destroy()`, etc.
-    // BUG: Is this another bug 😏
     var found, correct, exhausted = mem.AdminLoginOTP.Verify(pendingToken, submittedCode)
 
     if !found || exhausted {
