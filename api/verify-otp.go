@@ -26,8 +26,6 @@ func VerifyOTP(c fiber.Ctx) error {
     if !found || exhausted {
         // Invalid, expired, or just used up its last attempt — same
         // outcome either way: full restart required.
-        // TODO: Make sure this refreshes the page
-        // NOTE: standard redirect is intercepted by HTMX
         c.Set("HX-Redirect", "/login")
         return c.SendStatus(fiber.StatusUnauthorized)
     }
