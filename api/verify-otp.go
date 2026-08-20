@@ -21,6 +21,7 @@ func VerifyOTP(c fiber.Ctx) error {
 
     // TODO: Maybe it would be better to move out logic from `mem` package into the handler
     // This was the `mem` package handles exclusively `.Get()`, `.Has()`, `.Destroy()`, etc.
+    // BUG: Is this another bug 😏
     var found, correct, exhausted = mem.AdminLoginOTP.Verify(pendingToken, submittedCode)
 
     if !found || exhausted {
