@@ -108,6 +108,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     // already used for authenticate (or never solved, or expired), this
     // fails before anything else runs. VerifyAndConsume hands back the
     // token itself, which step 2 needs to bind against the ciphertext.
+    // FIXME: This fails in prod but works perfectly fine in dev mode, this is so fucked up
     var powToken, powErr = GetPowCtx().VerifyAndConsume(c, mem.PoWStageAuthenticate)
     if powErr != nil {
         return c.Status(fiber.StatusUnauthorized).JSON(errUnthorized)
