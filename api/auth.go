@@ -91,6 +91,8 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         var expiresAt, ok = mem.AdminSession.Get(k)
         if ok && !time.Now().After(expiresAt) {
             mem.AdminSession.Destroy(k)
+
+            logger.Warning("Attempted admin access denied\n\tReason:", "repeatitive access requested")
             return c.Status(fiber.StatusBadRequest).JSON(types.ErrorResp{
                 Code:    fiber.StatusBadRequest,
                 Message: "Bad Request",
@@ -110,6 +112,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     // token itself, which step 2 needs to bind against the ciphertext.
     var powToken, powErr = GetPowCtx().VerifyAndConsume(c, mem.PoWStageAuthenticate)
     if powErr != nil {
+        logger.Warning("Attempted admin access denied\n\tReason:", powErr.Error())
         return c.Status(fiber.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -117,29 +120,31 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     var password string = c.FormValue("password")
 
     if len(email) == 0 || len(password) == 0 {
+        logger.Warning("Attempted admin access denied\n\tReason:", "email or password was empty")
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
     var adminCred, adminCredErr = GetAdminCredential()
     if adminCredErr != nil {
-        logger.Error(adminCredErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", adminCredErr.Error())
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
     if email != adminCred.Email {
+        logger.Warning("Attempted admin access denied\n\tReason:", "mismatched admin email")
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
     // Decode the Base64 ciphertext back into raw bytes
     var cipherText, decodeErr = base64.StdEncoding.DecodeString(password)
     if decodeErr != nil {
-        logger.Error(decodeErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", decodeErr.Error())
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
     var privateKey, loadErr = loadPrivateKey(adminCred.PrivateKeyPath)
     if loadErr != nil {
-        logger.Error(loadErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", loadErr.Error())
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -147,7 +152,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     // with SHA-512 is the secure, modern practice for RSA encryption
     var plainText, decryptErr = rsa.DecryptOAEP(sha512.New(), rand.Reader, privateKey, cipherText, nil)
     if decryptErr != nil {
-        logger.Error(decryptErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", decryptErr.Error())
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -165,6 +170,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
 
     var parts = strings.SplitN(string(plainText), ":", 2)
     if len(parts) != 2 || parts[0] != tokenFingerprint {
+        logger.Warning("Attempted admin access denied\n\tReason:", "invalid PoW token")
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -178,7 +184,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     var hashedPassword = hasher.Sum(nil)
     var hashedAdminPass, hexErr = hex.DecodeString(adminCred.HashedPassword)
     if hexErr != nil {
-        logger.Error(hexErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", hexErr.Error())
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -189,6 +195,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     // digest in practice, but it's the correct primitive for comparing
     // secret-derived values and costs nothing here.
     if subtle.ConstantTimeCompare(hashedAdminPass, hashedPassword) != 1 {
+        logger.Warning("Attempted admin access denied\n\tReason:", "invalid password")
         return c.Status(http.StatusUnauthorized).JSON(errUnthorized)
     }
 
@@ -196,7 +203,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     // OTP is mandatory before the session goes live.
     var code, codeErr = mem.GenerateOTPCode()
     if codeErr != nil {
-        logger.Error(codeErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", codeErr.Error())
         return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
             Code:    fiber.StatusInternalServerError,
             Message: "Internal Server Error",
@@ -205,7 +212,7 @@ func AuthenticateAdmin(c fiber.Ctx) error {
 
     var pendingToken, tokenErr = mem.GenerateOTPPendingToken()
     if tokenErr != nil {
-        logger.Error(tokenErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", tokenErr.Error())
         return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
             Code:    fiber.StatusInternalServerError,
             Message: "Internal Server Error",
@@ -214,9 +221,9 @@ func AuthenticateAdmin(c fiber.Ctx) error {
 
     mem.AdminLoginOTP.Create(pendingToken, code)
 
-    var mailHtmlBody, htmlBuildErr = buildEmailHTML(c, &code)
+    var mailHtml, htmlBuildErr = buildEmailHTML(c, &code)
     if htmlBuildErr != nil {
-        logger.Error(htmlBuildErr)
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", htmlBuildErr.Error())
         // Don't leave a valid, guessable code sitting in the store for an
         // email that never actually went out.
         mem.AdminLoginOTP.Destroy(pendingToken)
@@ -226,8 +233,8 @@ func AuthenticateAdmin(c fiber.Ctx) error {
         })
     }
 
-    if mailErr := sendOTPEmail(adminCred.ServerEmail, adminCred.Email, &mailHtmlBody); mailErr != nil {
-        logger.Error(mailErr)
+    if mailErr := sendOTPEmail(adminCred.ServerEmail, adminCred.Email, mailHtml); mailErr != nil {
+        logger.Error("Attempted admin access couldn't be fullfilled\n\tReason:", mailErr.Error())
         mem.AdminLoginOTP.Destroy(pendingToken)
         return c.Status(http.StatusInternalServerError).JSON(types.ErrorResp{
             Code:    fiber.StatusInternalServerError,
@@ -242,16 +249,16 @@ func AuthenticateAdmin(c fiber.Ctx) error {
     return renderer.Renderer(c, nil, pages.OTPForm(c))
 }
 
-func buildEmailHTML(c fiber.Ctx, code *string) (string, error) {
+func buildEmailHTML(c fiber.Ctx, code *string) (*strings.Builder, error) {
     var buf strings.Builder
     if err := components.OTPEmail(*code).Render(c.RequestCtx(), &buf); err != nil {
-        return "", fmt.Errorf("render email template: %w", err)
+        return nil, fmt.Errorf("render email template: %w", err)
     }
 
-    return buf.String(), nil
+    return &buf, nil
 }
 
-func sendOTPEmail(from, to string, body *string) error {
+func sendOTPEmail(from, to string, body *strings.Builder) error {
     var cfg, err = libmailer.LoadConfig()
     if err != nil {
         return err
@@ -261,7 +268,7 @@ func sendOTPEmail(from, to string, body *string) error {
         from,
         to,
         "Your admin login code",
-        *body,
+        body.String(),
         nil, nil, nil,
     )
 }
