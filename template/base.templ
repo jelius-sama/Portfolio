@@ -30,25 +30,8 @@ templ Base(serverCtx fiber.Ctx, metadata *types.Metadata, body templ.Component, 
 				@HTMXScript()
 				@HTMXHeadSupport()
 				@HTMXHotFixes()
-				<script>
-					document.body.addEventListener('htmx:beforeRequest', function (evt) {
-						if (evt.defaultPrevented) return;
-						if (window.pageLoadAnim) window.pageLoadAnim(5); // 0 is a no-op at rest — see pageLoadAnim's own guard
-					});
-
-					document.body.addEventListener('htmx:xhr:progress', function (evt) {
-						if (!evt.detail.lengthComputable || !window.pageLoadAnim) return;
-						var percent = (evt.detail.loaded / evt.detail.total) * 100;
-						window.pageLoadAnim(percent);
-					});
-
-					document.body.addEventListener('htmx:afterRequest', function () {
-						// Fires on both success and failure — either way, the exchange is
-						// over, so complete and let the bar fade out.
-						if (window.pageLoadAnim) window.pageLoadAnim(100);
-					});
-				</script>
 				@components.ToastScript()
+				@components.PageLoadBar()
 				<script>
 					let currentTrackingTimer = null;
 					let currentAbortController = null;
@@ -109,9 +92,25 @@ templ Base(serverCtx fiber.Ctx, metadata *types.Metadata, body templ.Component, 
 							trackAnalytics(event.detail.pathInfo.requestPath)
 						}
 					});
+
+					document.body.addEventListener('htmx:beforeRequest', function (evt) {
+						if (evt.defaultPrevented) return;
+						if (window.pageLoadAnim) window.pageLoadAnim(5); // 0 is a no-op at rest — see pageLoadAnim's own guard
+					});
+
+					document.body.addEventListener('htmx:xhr:progress', function (evt) {
+						if (!evt.detail.lengthComputable || !window.pageLoadAnim) return;
+						var percent = (evt.detail.loaded / evt.detail.total) * 100;
+						window.pageLoadAnim(percent);
+					});
+
+					document.body.addEventListener('htmx:afterRequest', function () {
+						// Fires on both success and failure — either way, the exchange is
+						// over, so complete and let the bar fade out.
+						if (window.pageLoadAnim) window.pageLoadAnim(100);
+					});
 				</script>
 			}
-			@components.PageLoadBar()
 		</body>
 	</html>
 }
