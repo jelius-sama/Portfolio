@@ -1,7 +1,5 @@
 package components
 
-var pageLoadBarScript = templ.NewOnceHandle()
-
 // PageLoadBar renders a slim progress bar fixed to the very top of the
 // page and exposes a single global function, window.pageLoadAnim(at),
 // for driving it. Include this once in base.templ so it's available on
@@ -26,95 +24,93 @@ var pageLoadBarScript = templ.NewOnceHandle()
 //   - Reaching 100 fades the bar out and removes it from the DOM; the
 //     next call after that starts a fresh cycle (slow first leg again).
 templ PageLoadBar() {
-	@pageLoadBarScript.Once() {
-		<script>
-			(function () {
-				var SLOW_DURATION_MS = 500;
-				var FAST_DURATION_MS = 120;
-				var FADE_DURATION_MS = 200;
+	<script>
+		(function () {
+			var SLOW_DURATION_MS = 500;
+			var FAST_DURATION_MS = 120;
+			var FADE_DURATION_MS = 200;
 
-				var barEl = null;
-				var isAnimating = false; // true between a width change and its transitionend
-				var currentTarget = 0;   // no bar yet == implicitly at 0%
-				var pendingRemoval = false;
+			var barEl = null;
+			var isAnimating = false; // true between a width change and its transitionend
+			var currentTarget = 0;   // no bar yet == implicitly at 0%
+			var pendingRemoval = false;
 
-				function createBar() {
-					var el = document.createElement('div');
-					el.id = 'page-load-bar';
-					el.setAttribute('aria-hidden', 'true');
-					el.className = 'pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-primary shadow-[0_0_8px_var(--primary)]';
-					el.style.transition = 'none';
-					el.style.opacity = '1';
-					document.body.appendChild(el);
+			function createBar() {
+				var el = document.createElement('div');
+				el.id = 'page-load-bar';
+				el.setAttribute('aria-hidden', 'true');
+				el.className = 'pointer-events-none fixed left-0 top-0 z-[9999] h-[3px] w-0 bg-primary shadow-[0_0_8px_var(--primary)]';
+				el.style.transition = 'none';
+				el.style.opacity = '1';
+				document.body.appendChild(el);
 
-					// Force layout so the first real width change animates
-					// instead of jumping straight there (element has no
-					// previously-rendered width to transition from otherwise).
-					void el.offsetHeight;
+				// Force layout so the first real width change animates
+				// instead of jumping straight there (element has no
+				// previously-rendered width to transition from otherwise).
+				void el.offsetHeight;
 
-					el.addEventListener('transitionend', onTransitionEnd);
-					return el;
+				el.addEventListener('transitionend', onTransitionEnd);
+				return el;
+			}
+
+			function destroyBar() {
+				if (barEl && barEl.parentNode) {
+					barEl.parentNode.removeChild(barEl);
+				}
+				barEl = null;
+				isAnimating = false;
+				currentTarget = 0;
+				pendingRemoval = false;
+			}
+
+			function setWidth(el, percent, durationMs) {
+				el.style.transition = 'width ' + durationMs + 'ms ease-out';
+				void el.offsetHeight; // ensure the new duration is picked up before the width change
+				el.style.width = percent + '%';
+			}
+
+			function onTransitionEnd(evt) {
+				if (evt.target !== barEl || evt.propertyName !== 'width') return;
+				isAnimating = false;
+				if (pendingRemoval) fadeAndDestroy();
+			}
+
+			function fadeAndDestroy() {
+				if (!barEl) return;
+				var el = barEl;
+				el.style.transition = 'opacity ' + FADE_DURATION_MS + 'ms ease-out';
+				el.style.opacity = '0';
+				el.addEventListener('transitionend', function handler(evt) {
+					if (evt.propertyName !== 'opacity') return;
+					el.removeEventListener('transitionend', handler);
+					destroyBar();
+				});
+			}
+
+			window.pageLoadAnim = function (at) {
+				if (typeof at !== 'number' || !isFinite(at)) return;
+
+				if (at < 0) {
+					// Abort/reset signal — silently skip updating progress,
+					// tear down the bar if one exists.
+					if (barEl) fadeAndDestroy();
+					return;
 				}
 
-				function destroyBar() {
-					if (barEl && barEl.parentNode) {
-						barEl.parentNode.removeChild(barEl);
-					}
-					barEl = null;
-					isAnimating = false;
-					currentTarget = 0;
-					pendingRemoval = false;
-				}
+				var target = Math.min(at, 100);
+				if (target === currentTarget) return; // duplicate call, nothing to do
 
-				function setWidth(el, percent, durationMs) {
-					el.style.transition = 'width ' + durationMs + 'ms ease-out';
-					void el.offsetHeight; // ensure the new duration is picked up before the width change
-					el.style.width = percent + '%';
-				}
+				if (!barEl) barEl = createBar();
 
-				function onTransitionEnd(evt) {
-					if (evt.target !== barEl || evt.propertyName !== 'width') return;
-					isAnimating = false;
-					if (pendingRemoval) fadeAndDestroy();
-				}
+				// Mid-flight when this call arrives => catching up to newer
+				// data, so retarget fast. At rest => fresh leg, slow speed.
+				var duration = isAnimating ? FAST_DURATION_MS : SLOW_DURATION_MS;
 
-				function fadeAndDestroy() {
-					if (!barEl) return;
-					var el = barEl;
-					el.style.transition = 'opacity ' + FADE_DURATION_MS + 'ms ease-out';
-					el.style.opacity = '0';
-					el.addEventListener('transitionend', function handler(evt) {
-						if (evt.propertyName !== 'opacity') return;
-						el.removeEventListener('transitionend', handler);
-						destroyBar();
-					});
-				}
-
-				window.pageLoadAnim = function (at) {
-					if (typeof at !== 'number' || !isFinite(at)) return;
-
-					if (at < 0) {
-						// Abort/reset signal — silently skip updating progress,
-						// tear down the bar if one exists.
-						if (barEl) fadeAndDestroy();
-						return;
-					}
-
-					var target = Math.min(at, 100);
-					if (target === currentTarget) return; // duplicate call, nothing to do
-
-					if (!barEl) barEl = createBar();
-
-					// Mid-flight when this call arrives => catching up to newer
-					// data, so retarget fast. At rest => fresh leg, slow speed.
-					var duration = isAnimating ? FAST_DURATION_MS : SLOW_DURATION_MS;
-
-					currentTarget = target;
-					pendingRemoval = target >= 100;
-					isAnimating = true;
-					setWidth(barEl, target, duration);
-				};
-			})();
-		</script>
-	}
+				currentTarget = target;
+				pendingRemoval = target >= 100;
+				isAnimating = true;
+				setWidth(barEl, target, duration);
+			};
+		})();
+	</script>
 }
