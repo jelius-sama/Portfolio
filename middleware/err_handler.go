@@ -39,7 +39,18 @@ func ErrHandler(c fiber.Ctx, err error) error {
         return nil
     }
 
-    c.Locals("pseudo_path", PseudoPath[code])
+    pp, exists := PseudoPath[code]
+    if !exists {
+        if err := c.Status(code).JSON(fiber.Map{
+            "status":  fiber.StatusBadRequest,
+            "message": "Bad Request, keep trying and your IP will be banned I don't care about CGNAT your entire ISP will be fucked.",
+        }); err != nil {
+            logger.Panic(err)
+        }
+        return nil
+    }
+
+    c.Locals("pseudo_path", pp)
     if metadata, metadataErr := renderer.GetMetadata(c); metadataErr != nil {
         logger.Panic(metadataErr)
     } else {
