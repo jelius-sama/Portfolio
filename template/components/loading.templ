@@ -23,6 +23,22 @@ package components
 //     goes straight to 80%, never settling at 50%).
 //   - Reaching 100 fades the bar out and removes it from the DOM; the
 //     next call after that starts a fresh cycle (slow first leg again).
+//
+// htmx history caveat: htmx's back/forward navigation can restore a page
+// from a snapshot it took around swap-settle time, entirely outside the
+// beforeRequest/afterRequest lifecycle this bar otherwise relies on. If
+// that snapshot happened to be taken while the bar was mid-animation (a
+// near-certainty, since the bar's own reach-100%-then-fade sequence runs
+// asynchronously for a few hundred ms after settle), restoring it later
+// pastes back an inert, JS-disconnected copy of the bar frozen at
+// whatever state it was in — a ghost element this script's own barEl
+// reference has no knowledge of. htmx:beforeHistorySave/
+// htmx:beforeHistoryRestore hard-reset the bar (immediate removal, no
+// fade, plus a querySelectorAll sweep for any stray #page-load-bar
+// nodes) specifically to prevent that: the save-side listener stops bad
+// snapshots from being taken going forward, the restore-side listener
+// cleans up snapshots already sitting in a user's history cache from
+// before this fix existed.
 templ PageLoadBar() {
 	<script>
 		(function () {
@@ -87,6 +103,22 @@ templ PageLoadBar() {
 				});
 			}
 
+			// Immediate, non-animated teardown — used around htmx history
+			// save/restore, where we need the bar gone *now*, not after a
+			// graceful fade, and need to scrub any stray duplicate nodes
+			// too (see the htmx history caveat above).
+			function hardReset() {
+				if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl);
+				barEl = null;
+				isAnimating = false;
+				currentTarget = 0;
+				pendingRemoval = false;
+
+				document.querySelectorAll('#page-load-bar').forEach(function (el) {
+					if (el.parentNode) el.parentNode.removeChild(el);
+				});
+			}
+
 			window.pageLoadAnim = function (at) {
 				if (typeof at !== 'number' || !isFinite(at)) return;
 
@@ -111,6 +143,9 @@ templ PageLoadBar() {
 				isAnimating = true;
 				setWidth(barEl, target, duration);
 			};
+
+			document.body.addEventListener('htmx:beforeHistorySave', hardReset);
+			document.body.addEventListener('htmx:beforeHistoryRestore', hardReset);
 		})();
 	</script>
 }
